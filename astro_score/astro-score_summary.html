@@ -130,6 +130,8 @@
         .summary h2:first-child { margin-top: 4px; }
         .summary h3 { font-size: 0.98rem; margin: 18px 0 4px; }
         .summary p { margin: 6px 0; line-height: 1.7; }
+        /* A/B/C: one blank line above each, so the three read as separate steps. */
+        .summary p.step { margin-top: 1.7em; }
         .summary ol { margin: 6px 0; padding-left: 26px; line-height: 1.7; }
         .summary .verdict { font-weight: 600; }
         .summary .verdict.good { color: var(--ok); }
@@ -1114,22 +1116,22 @@ function renderSummary() {
     const skies = dates.map((d) => nightSky(inLat, inLon, d, inOffset));
 
     // ---- Tonight ----
-    const h2Tonight = el("h2", "", `今晚 ${spokenDate(lastDate)}您`);
+    const h2Tonight = el("h2", "", `(1) 今晚 ${spokenDate(lastDate)}您`);
     h2Tonight.appendChild(el("span", "scope", "附近的位置"));
     box.appendChild(h2Tonight);
     const where = inputPlaceName ? `（${shortPlaceName(inputPlaceName)}）` : "";
-    box.appendChild(el("p", "",
-        `① 就您所在的位置${where}來看，${moonSentence(skies[0], inOffset)}${moonPhaseText(skies[0])}`));
+    box.appendChild(el("p", "step",
+        `A 就您所在的位置${where}來看，${moonSentence(skies[0], inOffset)}${moonPhaseText(skies[0])}`));
     const near = nearestSpots(spots, inLat, inLon);
     const tonight = rankNight(near, lastDate);
     if (!tonight.length) {
-        box.appendChild(el("p", "", "② 今晚沒有雲量預報可以參考。"));
+        box.appendChild(el("p", "step", "B 今晚沒有雲量預報可以參考。"));
     } else {
         const top = tonight[0];
         const [clearText, clearCls] = clearVerdict(top.c.mean);
         // OSRM's times when the call came back, straight-line km when it did not.
         const how = near.some((r) => r.drive) ? "行車距離最快" : "直線距離最近";
-        const p = el("p", "", `② 再看晴空，依照您目前的位置，依照${how}的 ${near.length} 個地點，最好的選擇是 ${top.place}（平均晴空 ${Math.round(top.c.mean)}%）：`);
+        const p = el("p", "step", `B 再看晴空，依照您目前的位置，依照${how}的 ${near.length} 個地點，最好的選擇是 ${top.place}（平均晴空 ${Math.round(top.c.mean)}%）：`);
         p.appendChild(el("span", `verdict ${clearCls}`, clearText));
         box.appendChild(p);
         const ol = el("ol");
@@ -1137,7 +1139,7 @@ function renderSummary() {
         box.appendChild(ol);
         if (top.c.astro !== null) {
             const [astroText, astroCls] = astroVerdict(top.c.astro);
-            const p3 = el("p", "", "③ ");
+            const p3 = el("p", "step", "C ");
             p3.appendChild(el("span", `verdict ${astroCls}`, astroText));
             p3.appendChild(document.createTextNode(
                 `（${top.place} 今晚平均 AstroScore ${Math.round(top.c.astro)}，已把月光算進去）`));
@@ -1146,7 +1148,7 @@ function renderSummary() {
     }
 
     // ---- The week: one line a night ----
-    const h2Week = el("h2", "", "未來一週  ");
+    const h2Week = el("h2", "", "(2) 未來一週  ");
     h2Week.appendChild(el("span", "scope", "所有位置"));
     h2Week.appendChild(document.createTextNode(`比較 ${spokenDate(dates[0])} – ${spokenDate(dates[NIGHTS - 1])}`));
     box.appendChild(h2Week);
@@ -1164,7 +1166,7 @@ function renderSummary() {
     });
 
     // ---- Where to read more ----
-    box.appendChild(el("h2", "", "其他資訊："));
+    box.appendChild(el("h2", "", "(3) 其他資訊："));
     const more = el("p", "", "如果需要其他詳細資訊，可以參考 ");
     const link = (href, text) => {
         const a = el("a", "", text);
