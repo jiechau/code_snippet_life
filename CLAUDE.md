@@ -479,7 +479,7 @@ import: see the duplication table above.
 
 A third page, `astro-bookmark.html`, is a **bookmark list, not a demo**: the
 outside pages worth a look before driving out (CWA's 月相圖, two light-pollution
-maps, NCDR's 即時降雨預警, CWA's 雷達回波圖, windy, CWA's 一週 / 一週 town / 降水預報), each opening in a
+maps, NCDR's 即時降雨預警, CWA's 雷達回波圖, windy, CWA's 一週 / 一週 town / 降水預報, meteoblue's all-in-one meteogram at 輸入, hard-coded), each opening in a
 new tab. It copies
 this folder's **`index.html`** chrome rather than the demo pages', because it has no
 form, no request and no script; adding a link is one `<li>`, and the small host line
@@ -1551,6 +1551,28 @@ Checked in the browser pane over `http://localhost` against the live server:
 23 rows on load matching a Python run of the same URL, pill click, sort
 toggle, a malformed box, an HTTP 400, and the phone layout (the table
 scrolls inside `.tablewrap`; the page does not).
+
+## meteoblue specifics
+
+`meteogram.html` (listed as **meteogram**), **no script and no request**: the
+user's choice, after weighing meteoblue's keyed API. Fetch only rebuilds three
+`<a target="_blank">` links to meteoblue's own pages — `forecast/meteogramweb/`
+(the All-in-One meteogram), `forecast/multimodel/`, `outdoorsports/seeing/` —
+and the user opens them. It is an eighteenth demo page, **not yet counted** in
+the duplication table, and reads as `osrm/osrm_travel_time.html` with the request
+and table removed: the `<style>` block down to `.url`, the pill-page copies of
+`markActivePlace()`/`useCurrentPosition()`/`pickFromMap()`/`buildPlaces()`, and
+`reverseGeocode()`/`appendPlaceName()` (doc comments reworded) are verbatim. The
+submit handler is the `pure_math/` kind: not async, disables nothing.
+
+**The coordinate segment is signed, with fixed `N`/`E` letters** —
+`locationSegment()` → `25.071N121.592E`, Santiago `-33.869N-70.209E`. Checked
+in a browser: the hemisphere-letter form `33.869S70.209W` is not parsed and
+meteoblue silently redirects to the last place viewed (it rewrites the S/W form
+to the signed one only when elevation and zone are appended). Elevation and
+zone are left off on purpose, so meteoblue uses its own terrain height. Don't
+"fix" it to S/W. The data API (`my.meteoblue.com`) needs a key and is not used;
+adding it would be the `cwa_opendata` key-in-a-form pattern, a second keyed page.
 
 ## bigdatacloud specifics
 

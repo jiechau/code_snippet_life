@@ -14,6 +14,7 @@ pages:
     - cp -r bigdatacloud public/
     - cp -r cwa_opendata public/
     - cp -r osrm public/
+    - cp -r meteoblue public/
   artifacts:
     paths:
       - public

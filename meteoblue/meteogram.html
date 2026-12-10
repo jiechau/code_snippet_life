@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, nocache">
+    <title>meteogram &mdash; meteoblue</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <style>
+        :root {
+            --fg: #333;
+            --muted: #777;
+            --line: #e3e6ea;
+            --accent: #2196F3;
+            --err: #c0392b;
+            --warn: #b45309;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            color: var(--fg);
+            margin: 0;
+            padding: 24px 12px 60px;
+        }
+        .container {
+            background: white;
+            padding: 28px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            max-width: 760px;
+            margin: 0 auto;
+        }
+        h1 { margin: 0 0 4px; font-size: 1.6rem; }
+        p.sub { margin: 0 0 22px; color: var(--muted); font-size: 0.9rem; }
+        p.sub a { color: var(--accent); }
+        p.sub code { background: #f0f2f5; padding: 1px 5px; border-radius: 4px; }
+        a.back { color: var(--accent); text-decoration: none; font-size: 0.9rem; }
+        a.back:hover { text-decoration: underline; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 14px;
+        }
+        .field { display: flex; flex-direction: column; }
+        .field.wide { grid-column: 1 / -1; }
+        label { font-size: 0.8rem; font-weight: 600; margin-bottom: 5px; }
+        label .hint { font-weight: 400; color: var(--muted); }
+        input, textarea {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.85rem;
+            padding: 8px 10px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: #fbfcfd;
+            color: var(--fg);
+            resize: vertical;
+        }
+        input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+        /* location: a box just wide enough for "25.070602,121.592399", with
+           使用目前位置 beside it and the saved spots wrapped onto a line of their
+           own (.places is flex-basis: 100%). The button is the one control that
+           has to stay within reach of the box -- it writes into it -- and the
+           spots, being many and growing, are what gives way. */
+        .locrow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .locrow input { width: 200px; flex: 0 0 auto; }
+        .places { display: flex; gap: 6px; flex-wrap: wrap; flex-basis: 100%; }
+        .place {
+            font: inherit;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--line);
+            background: #f7f9fb;
+            color: var(--accent);
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .place:hover { border-color: var(--accent); background: #eaf4fd; }
+        .place[aria-pressed="true"] {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+
+        /* 使用目前位置 is an action, not a spot: it borrows the pill shape but is
+           never pressed, and greys out while a fix is in flight. Its message --
+           the accuracy, or why it failed -- sits beside it rather than in the
+           result area, which belongs to the response. */
+        .place.geo { color: var(--fg); }
+        .place.geo:disabled { opacity: 0.55; cursor: default; }
+        .geonote { font-size: 0.8rem; color: var(--muted); }
+        .geonote.error { color: var(--err); }
+
+        .actions { margin-top: 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        button {
+            font: inherit;
+            font-weight: 600;
+            padding: 9px 22px;
+            border-radius: 8px;
+            border: 2px solid var(--accent);
+            background: var(--accent);
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        button:hover:not(:disabled) { background: #1976d2; border-color: #1976d2; }
+        button:disabled { opacity: 0.55; cursor: default; }
+        button.secondary { background: white; color: var(--accent); }
+        button.secondary:hover:not(:disabled) { background: var(--accent); color: white; }
+        .toggle { font-size: 0.85rem; display: flex; gap: 6px; align-items: center; }
+
+        .result { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 20px; }
+        .meta {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.8rem;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+        .meta.error { color: var(--err); }
+        .url {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.78rem;
+            word-break: break-all;
+            background: #f7f9fb;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+        }
+        .url a { color: var(--accent); text-decoration: none; }
+        .url a:hover { text-decoration: underline; }
+
+        /* The three links: each a .url box (the URL pane every request page has)
+           with a name and one line of what the view is for above it. The URL is
+           the link -- the whole page is these three strings. */
+        .view { margin-bottom: 14px; }
+        .view .name { font-weight: 700; font-size: 0.95rem; margin-bottom: 2px; }
+        .view .what { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+        .view .url { margin-bottom: 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a class="back" href="index.html">&larr; meteoblue</a>
+        <h1>meteogram</h1>
+        <p class="sub">
+            <a href="https://www.meteoblue.com/" target="_blank" rel="noopener">meteoblue</a>'s
+            forecast pages for one <code>lat,lon</code>, as three links you open yourself.
+            <b>Nothing is fetched from meteoblue</b>: their data API wants a key (free for
+            non-commercial use, renewed yearly), and a static page cannot hold one, so this
+            page only builds the address of their own pages &mdash; which take the coordinate
+            in the path, <code>25.071N121.592E</code>, and need no key at all. meteoblue looks
+            up the elevation itself.
+        </p>
+
+        <form id="form">
+            <div class="grid">
+                <div class="field wide">
+                    <label for="location">location <span class="hint">lat,lon &mdash; or pick a spot, the device, or a point on the map</span></label>
+                    <div class="locrow">
+                        <input id="location" name="location" spellcheck="false">
+                        <button type="button" class="place geo" id="geo" title="device GPS → the 輸入 spot">📍 使用目前位置</button>
+                        <button type="button" class="place geo" id="mappick" title="OpenStreetMap → the 輸入 spot">🗺️ 在地圖上點選</button>
+                        <span class="geonote" id="geonote"></span>
+                        <div class="places" id="places"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="actions">
+                <button type="submit" id="submit">Fetch</button>
+                <button type="button" class="secondary" id="reset">Reset defaults</button>
+            </div>
+        </form>
+
+        <div class="result" id="result" hidden>
+            <div class="meta" id="meta"></div>
+            <div id="views"></div>
+        </div>
+    </div>
+
+<script src="../places.js"></script>
+<script>
+"use strict";
+
+// meteoblue's site, English pages. The coordinate is the last path segment.
+const METEOBLUE_URL = "https://www.meteoblue.com/en/weather/";
+
+// The three views, in the order they are listed. `path` is what goes between
+// METEOBLUE_URL and the coordinate; all three take the same coordinate form.
+const VIEWS = [
+    {
+        name: "All-in-One meteogram",
+        path: "forecast/meteogramweb/",
+        what: "溫度、降雨、各高度雲量、風 — 一張圖看 5 天 (the meteogram the menu calls All-in-One)",
+    },
+    {
+        name: "MultiModel",
+        path: "forecast/multimodel/",
+        what: "多個模式並排 — 模式一致才可信，同 astro_score 的 雲量來源 tabs",
+    },
+    {
+        name: "Astronomy Seeing",
+        path: "outdoorsports/seeing/",
+        what: "觀星用：低/中/高雲量、seeing、透明度，逐小時",
+    },
+];
+
+/**
+ * meteoblue's location segment: signed degrees to 3 decimals, each followed by
+ * a fixed "N" and "E" -- 25.070602,121.592399 → "25.071N121.592E", and Santiago
+ * → "-33.869N-70.209E". The letters are NOT hemispheres: "33.869S70.209W" is
+ * not understood and silently redirects to the last place the browser viewed
+ * there (their own pages rewrite it to the signed form). Their links append
+ * elevation and zone ("…E3182_Asia%2FTaipei"); both are optional, and leaving
+ * the elevation out lets meteoblue use its own terrain height.
+ */
+function locationSegment(lat, lon) {
+    return `${lat.toFixed(3)}N${lon.toFixed(3)}E`;
+}
+
+function buildUrl(view, lat, lon) {
+    return `${METEOBLUE_URL}${view.path}${locationSegment(lat, lon)}`;
+}
+
+/** The location from the box -- same parse and same error text as open-meteo.html. */
+function placeFromForm() {
+    const loc = document.getElementById("location").value.trim();
+    let lat = DEFAULT_LAT, lon = DEFAULT_LON;
+    if (loc) {
+        const [latS, lonS] = loc.split(",");
+        lat = Number(latS);
+        lon = Number(lonS);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+            throw new Error(`Bad location "${loc}": expected "lat,lon"`);
+        }
+    }
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+        throw new Error(`Bad location "${loc}": latitude must be within ±90, longitude ±180`);
+    }
+    return { lat, lon };
+}
+
+function resetDefaults() {
+    document.getElementById("location").value = `${DEFAULT_LAT},${DEFAULT_LON}`;
+    // ...and 輸入 -- PLACES[0] -- goes back to what places.js says, so the pill
+    // matches the box again after 使用目前位置 has moved it. Rebuilt because the
+    // coordinates a pill carries are baked into its dataset.
+    setInputPlace(DEFAULT_LAT, DEFAULT_LON);
+    buildPlaces();
+    markActivePlace();
+}
+
+/**
+ * Highlight whichever saved spot matches the box, so after a click it is clear
+ * which one is showing -- and after a manual edit, that none of them is.
+ */
+function markActivePlace() {
+    const current = document.getElementById("location").value.trim();
+    for (const button of document.querySelectorAll(".place")) {
+        button.setAttribute("aria-pressed", String(button.dataset.coords === current));
+    }
+}
+
+/**
+ * 使用目前位置 (use current position): the device's own coordinates into the
+ * location box and into PLACES[0], the 輸入 spot, so its pill lights up like any
+ * saved one and the box and the list agree. Then it refetches, exactly as clicking
+ * a spot does -- a stale answer under a new location would mislead either way.
+ *
+ * Geolocation is a secure-context API, which makes this the one control here
+ * that cannot work over file://. It fails as an ordinary rejection, and the
+ * reason is printed beside the button rather than thrown, leaving whatever is
+ * already on screen alone.
+ */
+async function useCurrentPosition() {
+    const button = document.getElementById("geo");
+    const note = document.getElementById("geonote");
+    button.disabled = true;
+    note.classList.remove("error");
+    note.textContent = "定位中...";
+    try {
+        const { lat, lon, accuracy } = await currentPosition();
+        setInputPlace(lat, lon);
+        buildPlaces();   // the 輸入 pill carries coordinates in a dataset, so redraw it
+        document.getElementById("location").value = `${lat},${lon}`;
+        note.textContent = `±${Math.round(accuracy)} m`;
+        markActivePlace();
+        document.getElementById("form").requestSubmit();
+    } catch (err) {
+        note.classList.add("error");
+        note.textContent = err.message;
+    } finally {
+        button.disabled = false;
+    }
+}
+
+/**
+ * 在地圖上點選 (pick on the map): the same write as 使用目前位置 -- box, 輸入,
+ * pills, refetch -- from a real map rather than from the device. It is the
+ * answer to "that ridge over there", which has a coordinate nobody knows by
+ * heart and which no saved spot names.
+ *
+ * pickOnMap() (places.js) opens on whatever the box already holds, so the map
+ * starts at the place on screen; anything unparseable there falls back to
+ * places.js's default rather than reporting itself, since a half-typed
+ * coordinate is about to be replaced by the one you point at. It never
+ * rejects, and 取消 resolves null -- on which this leaves the box, the pills
+ * and the grid exactly as they were.
+ *
+ * Unlike the GPS route there is no accuracy to report, so the .geonote is
+ * cleared: a "±12 m" left over from an earlier fix would describe a coordinate
+ * the box no longer holds.
+ */
+async function pickFromMap() {
+    const button = document.getElementById("mappick");
+    const note = document.getElementById("geonote");
+    button.disabled = true;
+    try {
+        const [latS, lonS] = document.getElementById("location").value.trim().split(",");
+        const lat = Number(latS), lon = Number(lonS);
+        const picked = await pickOnMap(
+            Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : {},
+        );
+        if (!picked) return;   // 取消
+        setInputPlace(picked.lat, picked.lon);
+        buildPlaces();   // the 輸入 pill carries coordinates in a dataset, so redraw it
+        document.getElementById("location").value = `${picked.lat},${picked.lon}`;
+        note.classList.remove("error");
+        note.textContent = "";
+        markActivePlace();
+        document.getElementById("form").requestSubmit();
+    } finally {
+        button.disabled = false;
+    }
+}
+
+/**
+ * One button per saved spot. Clicking fills the box and refetches: leaving the
+ * previous response on screen under a new location would just be misleading.
+ */
+function buildPlaces() {
+    const box = document.getElementById("places");
+    box.replaceChildren();   // 使用目前位置 moves 輸入, so this runs more than once
+    for (const [name, lat, lon] of PLACES) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "place";
+        button.textContent = name;
+        button.dataset.coords = `${lat},${lon}`;
+        button.title = `${lat}, ${lon}`;
+        button.addEventListener("click", () => {
+            document.getElementById("location").value = button.dataset.coords;
+            markActivePlace();
+            document.getElementById("form").requestSubmit();
+        });
+        box.appendChild(button);
+    }
+}
+
+/** Draw the meta line and one .view per VIEWS entry, or just an error. */
+function show({ meta, isError, lat, lon }) {
+    const result = document.getElementById("result");
+    const metaEl = document.getElementById("meta");
+    const views = document.getElementById("views");
+
+    result.hidden = false;
+    metaEl.textContent = meta;
+    metaEl.classList.toggle("error", Boolean(isError));
+
+    views.replaceChildren();
+    if (isError) return;
+    for (const view of VIEWS) {
+        const url = buildUrl(view, lat, lon);
+        const box = document.createElement("div");
+        box.className = "view";
+        const name = document.createElement("div");
+        name.className = "name";
+        name.textContent = view.name;
+        const what = document.createElement("div");
+        what.className = "what";
+        what.textContent = view.what;
+        const urlEl = document.createElement("div");
+        urlEl.className = "url";
+        const a = document.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = url;
+        urlEl.appendChild(a);
+        box.append(name, what, urlEl);
+        views.appendChild(box);
+    }
+}
+
+/* BigDataCloud's keyless, CORS-enabled reverse geocoder: the place name under the
+   meta line. A helper for the location box, in the same class as the map behind
+   在地圖上點選 -- it labels the coordinate and feeds nothing on the page. */
+const GEOCODE_URL = "https://api.bigdatacloud.net/data/reverse-geocode-client";
+const geocodeCache = new Map();
+
+/**
+ * Turn a lat,lon into a readable place name for the meta line, e.g.
+ * 中華民國/宜蘭縣/南澳鄉/蘇澳鎮 -- countryName, principalSubdivision, city and
+ * locality, in that order.
+ *
+ * The coordinates are the box's own, not meteoblue's 3-decimal rounding of
+ * them, which is up to ~70 m away. Sparse areas and open water leave
+ * some of the four fields empty, and the last two can repeat each other, so
+ * blanks and duplicates are dropped rather than shown.
+ *
+ * This is a label, never data: any failure resolves to "" and the meta line is
+ * left exactly as the response wrote it.
+ */
+async function reverseGeocode(lat, lon, timeoutMs = 10000) {
+    const key = `${lat},${lon}`;
+    if (geocodeCache.has(key)) return geocodeCache.get(key);
+
+    const url = `${GEOCODE_URL}?latitude=${encodeURIComponent(lat)}` +
+        `&longitude=${encodeURIComponent(lon)}&localityLanguage=zh`;
+    let name = "";
+    try {
+        const resp = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+        if (resp.ok) {
+            const body = await resp.json();
+            name = [body.countryName, body.principalSubdivision, body.city, body.locality]
+                .filter((part, i, all) => part && all.indexOf(part) === i)
+                .join("/");
+        }
+    } catch {
+        // Timed out or offline. The links are unaffected, so stay quiet.
+    }
+    geocodeCache.set(key, name);
+    return name;
+}
+
+/**
+ * Add the place name under a meta line once the lookup returns, as a second
+ * line of its own. Deliberately not awaited by the caller (the links are on
+ * screen by then), so it re-checks the line first and gives up if a newer fetch
+ * has replaced it.
+ */
+function appendPlaceName(metaEl, lat, lon) {
+    const line = metaEl.textContent;
+    reverseGeocode(lat, lon).then((name) => {
+        if (!name || metaEl.textContent !== line) return;
+        // A <br>, not a "\n": .meta wraps normally, so a newline character in
+        // the text would come out as an ordinary space.
+        metaEl.appendChild(document.createElement("br"));
+        metaEl.appendChild(document.createTextNode(name));
+    });
+}
+
+/*
+ * "Fetch" fetches nothing: it rebuilds the three links for the box's
+ * coordinate. Nothing is in flight, so unlike the request pages the handler is
+ * not async and disables nothing; a bad box is displayed, not thrown.
+ */
+document.getElementById("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    let place;
+    try {
+        place = placeFromForm();
+    } catch (err) {
+        show({ meta: err.message, isError: true });
+        return;
+    }
+    const { lat, lon } = place;
+    show({
+        meta: `${lat}, ${lon}  →  ${locationSegment(lat, lon)}`,
+        isError: false,
+        lat,
+        lon,
+    });
+    appendPlaceName(document.getElementById("meta"), lat, lon);
+});
+
+document.getElementById("reset").addEventListener("click", () => {
+    resetDefaults();
+    document.getElementById("form").requestSubmit();
+});
+document.getElementById("location").addEventListener("input", markActivePlace);
+document.getElementById("geo").addEventListener("click", useCurrentPosition);
+document.getElementById("mappick").addEventListener("click", pickFromMap);
+
+resetDefaults();
+// Build the links on load: it costs nothing (one reverse-geocode label).
+document.getElementById("form").requestSubmit();
+</script>
+</body>
+</html>
