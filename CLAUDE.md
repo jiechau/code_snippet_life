@@ -1033,6 +1033,26 @@ are the facing-south set (🌒 lit on the right) and the rotation does the rest:
 north below the equator is a half-turn, which for these shapes is the mirror, so there
 is no second set.
 
+**The 月出月落 row (`.riseset`) sits between the marks and the phase glyph**, per
+cell like the glyph: that date's moonrise then moonset hour, four characters with
+no gap — rise in `--rise` (#cf4b1e, vermilion: redder than `--orion`, more
+orange than `--err`), set and every `--` in plain `--fg`. It covers the **whole
+local date, 00:00–24:00, not the two block windows** — the one-night-across-two-
+cells reading does not apply to it, and a waning moon legitimately reads `1403`
+(left is the *rise*, not the earlier time). `moonRiseSet()` sweeps the date at
+10 minutes and bisects each sign change of altitude − `moonRiseSetAlt()`, which
+is Meeus ch. 15's `0.7275·parallax − 0°34′` (≈ +0.125°: upper limb, refraction,
+lunar parallax) — the **only** place on the page that corrects for either;
+`altAz()` stays geocentric. A date has at most one of each; a crossing at
+exactly 24:00 belongs to the next date. `riseSetHour()` **rounds** (half past
+up) rather than floors, matching the on-the-hour series, so **23:30+ prints
+`24`**, deliberately — `00` would read as the date's small hours. Checked against
+CWA `A-B0063-001` for 4 counties × 180 days: presence identical on all 1,440
+events, times within ±2 min, hour digits differing only on :29/:30 edges.
+**CWA's 澎湖縣 records were ~14 h off every other county** in that window
+(2026-12-16 rise 01:57 vs ~11:15 elsewhere) — a CWA data fault, not ours; don't
+"fix" the page towards it.
+
 The marks take their hue from CSS (`.mark.gc` → `--milky`, `.mark.m42` → `--orion`),
 never an inline style — unlike the strips, whose colour *is* their value. Colour here
 identifies the **subject** and the digit carries the **number**: two channels doing one

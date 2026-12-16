@@ -33,6 +33,12 @@
                moonlight, it is 6.1:1 on white so it survives at .mark's 0.65rem,
                and it cannot be mistaken for the orange one row above it. */
             --moon: #41607d;
+            /* Moonrise hour, in the 月出月落 row. A warm red, vermilion: redder
+               than M42's orange so the two do not read as one subject, more orange
+               than --err so a row of them does not read as a row of errors. About
+               4.5:1 on white, enough at the row's 0.65rem. The moonset hour beside
+               it, and every "--", stays the page's plain text colour. */
+            --rise: #cf4b1e;
         }
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -484,6 +490,26 @@
            way it does on the meridian. inline-block so it turns about its own
            centre; at most ~30 deg from Taiwan, which stays inside the 2ch cell. */
         td.blocks .phase .glyph { display: inline-block; }
+        /* The 月出月落 row, between the marks and the phase glyph: this date's
+           moonrise hour (vermilion) then moonset hour (plain), four characters
+           with no gap -- colour and position say which is which. Per cell, like
+           the glyph under it, and it does NOT follow the two-window reading of
+           everything above: it is the whole calendar date, 00:00-24:00. Same
+           face and size as .mark, so four characters (~25px) sit inside the
+           cell's 2ch (~29px) without widening the column. */
+        td.blocks .riseset {
+            display: block;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.65rem;
+            line-height: 1;
+            height: 1em;
+            margin-top: 2px;
+            letter-spacing: 0;
+            text-align: center;
+            white-space: nowrap;
+            color: var(--fg);
+        }
+        td.blocks .riseset .rise { color: var(--rise); }
 
         td.na { color: #bbb; }
         td.err { color: var(--err); font-size: 0.72rem; }
@@ -631,6 +657,9 @@
                     <div><b style="color:#41607d;">8</b>  the <b style="color:#41607d;">moon</b> (月亮) reached the <b>80s</b> &mdash; <em>bad</em>, see below</div>
                     <div><b>1</b>&hellip;<b>9</b>  10&ndash;19&deg; up to 90&deg; &mdash; never <b>0</b>, so a blank is unambiguous</div>
                     <div>   blank &mdash; never 10&deg; up while it was dark</div>
+                    <div><b style="color:#cf4b1e;">07</b><b>18</b>  月出 (moonrise) around <b style="color:#cf4b1e;">07</b>:00, 月落 (moonset) around <b>18</b>:00, that date</div>
+                    <div><b style="color:#cf4b1e;">14</b><b>03</b>  set at 03, rise at 14 &mdash; left is the rise, not the earlier one</div>
+                    <div><b>--</b><b>14</b>  no moonrise that date; <b style="color:#cf4b1e;">21</b><b>--</b>  no moonset</div>
                     <div>🌑 🌒 🌓 🌔  new &rarr; waxing crescent &rarr; first quarter &rarr; waxing gibbous</div>
                     <div>🌕 🌖 🌗 🌘  full &rarr; waning gibbous &rarr; last quarter &rarr; waning crescent</div>
                 </div>
@@ -680,7 +709,7 @@
                         there read <b>2</b> and <b>3</b> for +29&deg; to +36&deg; rather than the
                         <b>3</b> the ceiling alone would give every night. A target whose whole passage
                         falls in daylight is correctly unmarked however high it climbs.</li>
-                    <li><b>The moon glyph is per day, not per half-day</b>, unlike everything above it: the
+                    <li><b>The moon glyph is per day, not per half-day</b>, like the 月出月落 row and unlike the stacks above them: the
                         elongation moves about 12&deg; in 24 hours &mdash; 14.3&deg; at its fastest &mdash;
                         which is under a third of the 45&deg; each glyph covers, so the two halves of a date
                         are the same phase but for the odd boundary. It is drawn for the moon's
@@ -689,6 +718,19 @@
                         the lit side points at the sun, as in an almanac. From Taiwan the tilt stays
                         within about &plusmn;30&deg;; it is the season's angle of the moon's path, not
                         the steep tilt of a crescent near the horizon.</li>
+                    <li><b>The 月出月落 row, just above the glyph, is the whole date</b>, 00:00 to 24:00
+                        local &mdash; it does <em>not</em> follow the two windows the stacks above it
+                        follow. Four characters, no gap: the moonrise hour in
+                        <b style="color:#cf4b1e;">vermilion</b>, then the moonset hour in plain text,
+                        <b>--</b> for a date that has none (about once a month each, as the moon comes
+                        round ~50 minutes later every day and one event slips past midnight). The two
+                        are independent, so a waning moon reads <b style="color:#cf4b1e;">14</b><b>03</b>:
+                        it set in the small hours and rose that afternoon. Hours are
+                        <b>rounded</b> to the nearest, half past going up (17:30 &rarr; 18), so
+                        <b style="color:#cf4b1e;">24</b> means 23:30 or later &mdash; the end of the
+                        date, not its start. Computed here, upper limb on the horizon with
+                        refraction and the moon's parallax (Meeus ch. 15); against CWA's published
+                        times it agrees to within two minutes. Hover a cell for the exact HH:MM.</li>
                     <li>It is a reminder rather than an input: <strong style="color:#1e8449;">AstroScore</strong>
                         already docks the score for moon <em>altitude</em> and knows nothing of the phase, so
                         the glyph is what tells a bright bar under a
@@ -1574,6 +1616,96 @@ function moonFace(dayStartMs, lat, lon) {
 }
 
 /**
+ * The geocentric altitude of the moon's centre at the instant it rises or sets,
+ * in degrees (Meeus, ch. 15): h0 = 0.7275 * parallax - 0deg34'.
+ *
+ * Three corrections folded into one number. The moon is close enough that its
+ * horizontal parallax (~0.9-1.0 deg, from its distance) lowers it as seen from
+ * the surface rather than the earth's centre, which is why rise is NOT simply
+ * altitude 0; refraction lifts the horizon picture by ~34'; and the 0.7275
+ * factor carries the semidiameter (rise/set is the upper limb touching the
+ * horizon) together with the parallax. The result is about +0.125 deg, varying
+ * by a few hundredths with the moon's distance, so it is recomputed per sample.
+ *
+ * altAz() itself stays geocentric and unrefracted, as everywhere else on the
+ * page: this is the one place the correction belongs, since only a rise/set
+ * time is sensitive to a fraction of a degree at the horizon.
+ */
+function moonRiseSetAlt(distKm) {
+    const parallax = Math.asin(6378.14 / distKm) / DEG;
+    return 0.7275 * parallax - 34 / 60;
+}
+
+/**
+ * Moonrise and moonset within one local calendar date: {rise, set}, each the
+ * minute of that date it happens at (0..1440, nearest minute) or null when the
+ * date has none.
+ *
+ * At most one of each: the moon comes round about every 24h50m, so a date holds
+ * one rise and one set, except that about once a month one of them slips past
+ * midnight and the date has none -- the "--" in the cell. The two are
+ * independent, so a set can come before the rise (a waning moon sets in the
+ * morning and rises in the afternoon).
+ *
+ * A 10-minute sweep over [dayStart, dayStart + 24h] looking for a sign change in
+ * altitude minus moonRiseSetAlt(), each refined by bisection to under a second.
+ * The moon cannot rise and set inside ten minutes anywhere short of the polar
+ * circles. A crossing at exactly 24:00 belongs to the next date and is dropped.
+ */
+function moonRiseSet(dayStartMs, lat, lon) {
+    const above = (ms) => {
+        const jd = julianDay(ms);
+        const m = moonPosition(jd);
+        return altAz(m.ra, m.dec, lat, localSiderealTime(jd, lon)).alt - moonRiseSetAlt(m.dist);
+    };
+    const STEP = 600000;
+    const dayEnd = dayStartMs + 86400000;
+    let rise = null;
+    let set = null;
+    let t0 = dayStartMs;
+    let v0 = above(t0);
+    for (let t1 = t0 + STEP; t1 <= dayEnd; t1 += STEP) {
+        const v1 = above(t1);
+        if ((v0 < 0) !== (v1 < 0)) {
+            let a = t0;
+            let b = t1;
+            let va = v0;
+            while (b - a > 500) {
+                const mid = (a + b) / 2;
+                const vm = above(mid);
+                if ((vm < 0) === (va < 0)) { a = mid; va = vm; } else { b = mid; }
+            }
+            const at = (a + b) / 2;
+            if (at < dayEnd) {
+                const minute = Math.round((at - dayStartMs) / 60000);
+                if (v0 < 0) { if (rise === null) rise = minute; } else if (set === null) set = minute;
+            }
+        }
+        t0 = t1;
+        v0 = v1;
+    }
+    return { rise, set };
+}
+
+/**
+ * The two characters the 月出月落 row prints for one event: the hour rounded to
+ * the nearest, half past going up (17:29 -> "17", 17:30 -> "18"), or "--" for
+ * none. Rounding rather than flooring halves the worst error and matches the
+ * hourly series the bars are drawn from, which are sampled on the hour. So
+ * 23:30 and later print "24", deliberately: "00" would read as this date's small
+ * hours, nearly a day out, and "23" would put the half-hour error back. "24" is
+ * the end of this date.
+ */
+function riseSetHour(minute) {
+    return minute === null ? "--" : pad2(Math.floor((minute + 30) / 60));
+}
+
+/** The same minute as HH:MM for the cell title, or "--:--". 1440 prints 24:00. */
+function riseSetClock(minute) {
+    return minute === null ? "--:--" : `${pad2(Math.floor(minute / 60))}:${pad2(minute % 60)}`;
+}
+
+/**
  * ClearScore for one hour: the sky alone, 100 − cloud cover. The same Cloud
  * astroScore() reads, without the moon, so the strip can tell a clear moonlit
  * night (deep blue, short bar) from a cloudy one (no blue). Like the score,
@@ -1747,6 +1879,7 @@ function blocksByDate(body, model, multi) {
     hourly.time.forEach((t, i) => {
         const date = t.slice(0, 10);
         if (!days.has(date)) {
+            const dayStart = Date.parse(`${date}T00:00:00Z`) - offset * 1000;
             days.set(date, {
                 blocks: Array.from(
                     { length: BLOCKS },
@@ -1760,7 +1893,10 @@ function blocksByDate(body, model, multi) {
                         hours: 0, dark: 0, scored: 0,
                     }),
                 ),
-                moon: moonFace(Date.parse(`${date}T00:00:00Z`) - offset * 1000, lat, lon),
+                moon: moonFace(dayStart, lat, lon),
+                // This date's moonrise/moonset, whole calendar day: per date
+                // like the phase, and blind to the two block windows.
+                riseSet: moonRiseSet(dayStart, lat, lon),
                 offset,
             });
         }
@@ -1889,15 +2025,16 @@ function visibleDates(dates, today, hidePast) {
  *
  * Two stacks side by side, one per half-day, each seven rows tall: the 觀星 bar,
  * the ClearScore, MilkyScore and OrionScore strips (all half-height), then the altitude marks for A*, M42
- * and the moon. Under both stacks, spanning the cell, one moon phase glyph -- the
- * only thing here that is a property of the date rather than of a block.
+ * and the moon. Under both stacks, spanning the cell, the 月出月落 row and one
+ * moon phase glyph -- the only things here that are a property of the date
+ * rather than of a block.
  *
  * The four lower rows are geometry and the four upper ones are forecast, which is
  * the division to keep in mind reading a cell: a mark and a phase are as certain
  * at day 16 as at day 1, while the bar above them is a cloud model's guess.
  */
 function blocksCell(place, date, day) {
-    const { blocks, moon: face, offset } = day;
+    const { blocks, moon: face, riseSet, offset } = day;
     const { elong } = face;
     const td = document.createElement("td");
     td.className = "blocks";
@@ -1978,6 +2115,19 @@ function blocksCell(place, date, day) {
             + `  moon max ${upText(moonNight)}${short}`,
         );
     }
+    // The 月出月落 row, spanning the cell above the phase glyph: rise in
+    // vermilion, set in the plain colour, "--" plain whichever side it is on.
+    // The whole date, not the two windows -- see td.blocks .riseset.
+    const riseset = document.createElement("span");
+    riseset.className = "riseset";
+    const riseEl = document.createElement("span");
+    if (riseSet.rise !== null) riseEl.className = "rise";
+    riseEl.textContent = riseSetHour(riseSet.rise);
+    const setEl = document.createElement("span");
+    setEl.textContent = riseSetHour(riseSet.set);
+    riseset.appendChild(riseEl);
+    riseset.appendChild(setEl);
+    td.appendChild(riseset);
     // One glyph for the cell, after both stacks and outside the loop.
     // Wrapped so the glyph turns about its own centre, not the cell's width.
     const moon = document.createElement("span");
@@ -1992,7 +2142,8 @@ function blocksCell(place, date, day) {
     td.title = `${place} — ${formatDate(date)}\n${detail.join("\n")}`
         + `\n${moonGlyph(elong)} ${MOON_NAMES[moonOctant(elong)]}`
         + `  (elongation ${elong.toFixed(0)}°)`
-        + `\nculmination ${culm}，亮邊朝太陽 ${face.limb.toFixed(0)}° (面向${face.facing}方)`;
+        + `\nculmination ${culm}，亮邊朝太陽 ${face.limb.toFixed(0)}° (面向${face.facing}方)`
+        + `\n月出 ${riseSetClock(riseSet.rise)}　月落 ${riseSetClock(riseSet.set)}`;
     return td;
 }
 

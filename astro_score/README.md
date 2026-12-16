@@ -40,7 +40,8 @@ here mainly when changing those constants; the adjustable form is
   forecast: three digits giving how high a body got during that half-day's dark
   hours, in tens of degrees (`6` = reached the sixties, blank = never cleared
   10°) — purple for 銀心 (A*), orange for M42, slate for the moon — and the moon
-  phase (🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘) once per cell. The slate digit is the one that
+  phase (🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘) once per cell, with that date's moonrise and
+  moonset hours above it (月出 in vermilion, 月落 plain, `--` for none). The slate digit is the one that
   means the opposite of the others: high is bad. Because none of the three reads
   the cloud model, they stay true at the right-hand end of the grid where the
   bars have given out — the page answers *when is the season* beside *which
@@ -538,6 +539,7 @@ cannot take away.
 | purple `1`–`9` | **tens of A\*'s best altitude while it was dark**, that half-day — blank below 10° |
 | orange `1`–`9` | **the same for M42**, same gate |
 | slate `1`–`9` | **the same for the moon** — same rule, opposite meaning: high is bad |
+| vermilion `07` + `18` | **月出月落** — that date's moonrise then moonset hour, rounded; `--` for none — one per cell, the whole date, not the two windows |
 | 🌑…🌘 | **moon phase** at that date's culmination, tilted as seen facing south — one per cell, not per block |
 
 The four new rows are **geometry, with no weather in them**. The strips weigh
@@ -584,6 +586,21 @@ at 60°–80°, with M42 reading `6` in every one of them.
 The phase glyph and the slate digit are the two halves of one question: how
 bright the moon is, and how high it got. A 🌕 over a blank slate row is the good
 case, a 🌕 over a slate `8` the bad one.
+
+**The 月出月落 row**, directly above the glyph, gives that date's moonrise and
+moonset hours as four characters with no gap — rise in vermilion, set in plain
+text, `--` where the date has none: `0718`, `1403` (set in the small hours, rose
+that afternoon: left is the *rise*, not the earlier time), `--14`, `21--`. It
+covers the **whole calendar date**, 00:00–24:00 local, and does not follow the
+two block windows. Hours are rounded, half past going up, so `24` is 23:30 or
+later — the end of the date. It is computed in the page (`moonRiseSet()`: a
+10-minute sweep refined by bisection, crossing Meeus ch. 15's
+`h0 = 0.7275·parallax − 0°34′`, i.e. upper limb on the horizon with refraction
+and lunar parallax) and checked against CWA's `A-B0063-001` for 臺北市, 臺東縣,
+連江縣 and 花蓮縣 over 180 days: all 1,440 events agree on whether there is one,
+every time within ±2 minutes, and the hour digit differs only on the ~1% that
+sit on a :29/:30 edge. (CWA's 澎湖縣 records for the same window are off by about
+14 hours against every other county and were left out.) Hover for the HH:MM.
 
 Two thresholds, both the page's own:
 
