@@ -493,7 +493,7 @@
         /* The 月出月落 row, between the marks and the phase glyph: this date's
            moonrise hour (vermilion) then moonset hour (plain), four characters
            with no gap -- colour and position say which is which. Per cell, like
-           the glyph under it, and it does NOT follow the two-window reading of
+           the glyph under it, and it does NOT follow the two-block reading of
            everything above: it is the whole calendar date, 00:00-24:00. Same
            face and size as .mark, so four characters (~25px) sit inside the
            cell's 2ch (~29px) without widening the column. */
@@ -538,11 +538,11 @@
         <h1>AstroScore <span style="color:#777;font-weight:400;">daily</span></h1>
         <p class="sub">
             The next 16 days for every saved spot at once: a row per place, a column per
-            day, and each cell two block glyphs, one for the small hours and one for the evening. Same
+            day, and each cell two block glyphs, one for the night before sunrise and one for the night after sunset. Same
             <strong style="color:#1e8449;">AstroScore</strong> (觀星 score) as
             <a href="astro-score_readable.html">astro-score_readable.html</a> &mdash; this page just
             asks it of every place in the list at once (<span id="placeCount">10</span> rows) and
-            folds each day's night hours into two blocks (<span class="blockwin">00&ndash;05 &middot; 19&ndash;23</span>). <b>Under each bar</b>, the sky's own
+            folds each day's dark hours into two blocks (<span class="blockwin">日出前 &middot; 日落後</span>). <b>Under each bar</b>, the sky's own
             calendar: four rows of pure geometry, three digits giving how high a body
             got in the dark in that block, in tens of degrees &mdash; purple for
             <b>A*</b> (銀心), orange for <b>M42</b>, slate for the <b>moon</b>
@@ -561,8 +561,8 @@
             <summary>how to read a cell (說明)</summary>
 
             <div class="rule">
-                <span class="formula">each cell (每格) = 2 blocks &mdash; <span class="blockwin">00&ndash;05 &middot; 19&ndash;23</span>
-                    <span class="gloss">&nbsp; local time; left = after midnight, right = this evening</span></span>
+                <span class="formula">each cell (每格) = 2 blocks &mdash; <span class="blockwin">日出前 &middot; 日落後</span>
+                    <span class="gloss">&nbsp; split at local noon; left = before sunrise, right = after sunset</span></span>
                 <span class="formula">block = max AstroScore (觀星) over its hours
                     <span class="gloss">&nbsp; the best single hour in it, 0&ndash;100</span></span>
                 <div class="example">
@@ -719,7 +719,7 @@
                         within about &plusmn;30&deg;; it is the season's angle of the moon's path, not
                         the steep tilt of a crescent near the horizon.</li>
                     <li><b>The 月出月落 row, just above the glyph, is the whole date</b>, 00:00 to 24:00
-                        local &mdash; it does <em>not</em> follow the two windows the stacks above it
+                        local &mdash; it does <em>not</em> follow the two halves the stacks above it
                         follow. Four characters, no gap: the moonrise hour in
                         <b style="color:#cf4b1e;">vermilion</b>, then the moonset hour in plain text,
                         <b>--</b> for a date that has none (about once a month each, as the moon comes
@@ -745,9 +745,15 @@
 
             <div class="rule notes">
                 <ul>
-                    <li>Only the night is looked at: the two blocks are
-                        <span class="blockwin">00&ndash;05 &middot; 19&ndash;23</span> &mdash; the small hours on
-                        the left, the evening on the right &mdash; and every hour outside both is skipped &mdash; not scored, not measured for the digits.</li>
+                    <li><b>Only the night counts, and the sun decides what night is.</b> The date is
+                        split at local noon into <span class="blockwin">日出前 &middot; 日落後</span>
+                        &mdash; before sunrise on the left, after sunset on the right &mdash; and within
+                        each only the hours with the sun below &minus;10&deg; count: AstroScore is 0
+                        above it, and the blue strip and the digits ignore those hours. So every place
+                        on every date has its own night: about 18&ndash;23 in a Taiwanese winter,
+                        20&ndash;23 in its summer. Hover a cell for the hours each block actually used.
+                        Where the sun never gets that low (a high-latitude summer) nothing counts and the
+                        cell is simply blank.</li>
                     <li><b>A night straddles midnight, so it reads across two cells</b> &mdash; the right
                         glyph of one day (that evening) and the left glyph of the next (its small hours).
                         <b>█</b> on the right of 08/18 next to <b>█</b> on the left of 08/19 is
@@ -761,7 +767,7 @@
                         today and the days ahead. Untick it to bring back the week
                         <code>past_days</code> asked for: a forecast beside what the sky actually did,
                         with a heavier rule marking today. It drops whole days only, and never shortens a day it
-                        shows &mdash; today's column always covers both windows, hours already gone
+                        shows &mdash; today's column always covers both halves of the date, hours already gone
                         included, so a block does not shrink as the afternoon wears on. Hover any cell for the
                         exact sums.</li>
                     <li>The score itself is <code>(100 &minus; Cloud) &times; (100 &minus; MoonPenalty) / 100</code>,
@@ -1400,21 +1406,28 @@ function astroScore(sunAlt, moonAlt, moonIllum, cover) {
  * Folding hours into blocks
  * ------------------------------------------------------------------ */
 
-// Two blocks per day, in the order they are drawn in a cell: the small hours of
-// this date (DAY_*) and its evening (NIGHT_*), local wall-clock hours, both ends
-// inclusive. Hours outside both windows are not looked at at all -- not scored,
-// not measured for the marks -- since this page is for astrophotography and a
-// daytime hour has nothing to say. So the left glyph is "after midnight" and the
-// right one is "this evening". Edit the four numbers to move the windows; the
-// labels, the corner cell and the legend follow.
-const DAY_START_HR = 0;
-const DAY_END_HR = 5;
-const NIGHT_START_HR = 19;
-const NIGHT_END_HR = 23;
-const BLOCK_WINDOWS = [[DAY_START_HR, DAY_END_HR], [NIGHT_START_HR, NIGHT_END_HR]];
+// Two blocks per day, in the order they are drawn in a cell: the night before
+// sunrise (local hours before NOON_HR) and the night after sunset (NOON_HR on).
+// Every hour of the date lands in one of the two; what makes an hour *night* is
+// the sun, not the clock -- astroScore() is 0 above DARK_SUN_ALT, and the blue
+// strip and the three marks look at dark hours only. So each block is that
+// place's own night on that date: about 18-23 in a Taiwanese winter, 20-23 in
+// its summer, nothing at all in a high-latitude summer.
+//
+// This used to be fixed windows, 00-05 and 19-23, which fit Taiwan and nowhere
+// else, and dropped a winter evening's dark 18:00. Noon is the split because
+// the two nights are separated by daytime everywhere the sun rises at all
+// (and in polar night the split is just a line through one long night).
+//
+// A date with no dark hour is not a special case: every block value stays at its
+// starting default (peak/clear/milky/orion 0, dark 0), so the cell draws blank.
+const NOON_HR = 12;
+const BLOCK_WINDOWS = [[0, NOON_HR - 1], [NOON_HR, 23]];
 const BLOCKS = BLOCK_WINDOWS.length;
 const pad2 = (h) => String(h).padStart(2, "0");
-const BLOCK_LABELS = BLOCK_WINDOWS.map(([a, b]) => `${pad2(a)}-${pad2(b)}`);
+// Labels, not hours: the hours a block actually used differ by place and date,
+// and are in each cell's title (darkSpan()).
+const BLOCK_LABELS = ["日出前", "日落後"];
 
 /** How many hours block b covers. */
 function blockHours(b) {
@@ -1422,9 +1435,14 @@ function blockHours(b) {
     return end - start + 1;
 }
 
-/** The block a local hour 0..23 falls in, or -1 if it is in neither window. */
+/** The block a local hour 0..23 falls in (-1 only for an hour outside 0..23). */
 function blockOf(hour) {
     return BLOCK_WINDOWS.findIndex(([start, end]) => hour >= start && hour <= end);
+}
+
+/** A block's dark hours as "HH-HH" for the cell title, or "none". */
+function darkSpan(block) {
+    return block.dark ? `${pad2(block.darkFrom)}-${pad2(block.darkTo)}` : "none";
 }
 
 // Block peak -> glyph. Highest threshold first, so the first match wins; a peak
@@ -1890,18 +1908,19 @@ function blocksByDate(body, model, multi) {
                     () => ({
                         peak: 0, clear: 0, milky: 0, orion: 0,
                         gcNight: -90, m42Night: -90, moonNight: -90,
-                        hours: 0, dark: 0, scored: 0,
+                        hours: 0, dark: 0, darkFrom: null, darkTo: null, scored: 0,
                     }),
                 ),
                 moon: moonFace(dayStart, lat, lon),
                 // This date's moonrise/moonset, whole calendar day: per date
-                // like the phase, and blind to the two block windows.
+                // like the phase, and blind to the two blocks.
                 riseSet: moonRiseSet(dayStart, lat, lon),
                 offset,
             });
         }
-        const b = blockOf(Number(t.slice(11, 13)));
-        if (b < 0) return;   // outside both windows: not looked at
+        const hour = Number(t.slice(11, 13));
+        const b = blockOf(hour);
+        if (b < 0) return;   // not an hour of the day: nothing to fold
         const block = days.get(date).blocks[b];
         block.hours += 1;
         const utcMs = Date.parse(`${t}:00Z`) - offset * 1000;
@@ -1913,6 +1932,8 @@ function blocksByDate(body, model, multi) {
         // which is the correct answer -- the forecast ran out, the sky did not.
         if (sunAlt <= DARK_SUN_ALT) {
             block.dark += 1;
+            if (block.darkFrom === null) block.darkFrom = hour;
+            block.darkTo = hour;
             block.gcNight = Math.max(block.gcNight, gcAlt);
             block.m42Night = Math.max(block.m42Night, m42Alt);
             // The moon is measured exactly like the two targets and means the
@@ -2107,7 +2128,7 @@ function blocksCell(place, date, day) {
         // from one whose body never came up. "--" is "no dark hour to look in".
         const upText = (night) => (dark ? `${night.toFixed(0).padStart(3)}°` : "  --");
         detail.push(
-            `${BLOCK_LABELS[b]}  peak ${String(Math.round(peak)).padStart(3)}`
+            `${BLOCK_LABELS[b]} ${darkSpan(blocks[b]).padEnd(5)}  peak ${String(Math.round(peak)).padStart(3)}`
             + `  clear ${String(Math.round(clear)).padStart(3)}`
             + `  milky ${milky.toFixed(1).padStart(4)}`
             + `  orion ${orion.toFixed(1).padStart(4)}`
@@ -2117,7 +2138,7 @@ function blocksCell(place, date, day) {
     }
     // The 月出月落 row, spanning the cell above the phase glyph: rise in
     // vermilion, set in the plain colour, "--" plain whichever side it is on.
-    // The whole date, not the two windows -- see td.blocks .riseset.
+    // The whole date, not the two blocks -- see td.blocks .riseset.
     const riseset = document.createElement("span");
     riseset.className = "riseset";
     const riseEl = document.createElement("span");
@@ -2542,10 +2563,9 @@ document.getElementById("mappick").addEventListener("click", pickFromMap);
 document.getElementById("hidePast").addEventListener("change", renderGrid);
 
 document.getElementById("placeCount").textContent = String(PLACES.length);
-// The legend's window text, from the constants, so editing them moves it too.
+// The legend's block names, from BLOCK_LABELS, so renaming them moves it too.
 for (const el of document.querySelectorAll(".blockwin")) {
-    el.textContent = BLOCK_WINDOWS
-        .map(([a, b]) => `${pad2(a)}\u2013${pad2(b)}`).join(" \u00b7 ");
+    el.textContent = BLOCK_LABELS.join(" \u00b7 ");
 }
 resetDefaults();
 

@@ -688,8 +688,8 @@ and is not.
 ### astro-score_daily.html
 
 A week for every place at once: **a row per `PLACES` entry, a column per day**, and
-each cell **two** block glyphs — `▂ ▄ ▆ █`, blank, or a faint `·` — one per night window (00–05 / 19–23,
-left to right, local time, both ends inclusive). A block's value is the **maximum** 觀星 in it, i.e. its best
+each cell **two** block glyphs — `▂ ▄ ▆ █`, blank, or a faint `·` — one per half of the date, split at local noon
+(日出前 = the night before sunrise, 日落後 = the night after sunset; see below). A block's value is the **maximum** 觀星 in it, i.e. its best
 single hour on the plain 0–100 scale, and that peak picks a height: `>90` `█`, `>70` `▆`,
 `>50` `▄`, `>30` `▂`, at or below 30 blank. Thresholds are **strictly greater** — a peak
 of exactly 90 draws `▆`.
@@ -700,7 +700,7 @@ horizon Open-Meteo returns nulls, `blocksByDate()` declines to score them, and t
 keeps `peak 0`. Without the dot a missing forecast drew exactly the blank a washed-out sky
 draws, which at the 16-day default is the last column of the `ecmwf_ifs025` grid and most
 of the right half of the `icon_global` one. The cell title still reports the `(0/12 hr)`
-count behind it (`0/6` or `0/5`). Don't collapse the two back.
+count behind it (`0/12`). Don't collapse the two back.
 
 Max rather than sum or average is the point: the grid answers "is there an hour worth
 going out for", and one excellent hour justifies the drive even when the rest of the night
@@ -708,15 +708,24 @@ clouds over. The cost is that a bar says nothing about how *long* the window las
 that is what the readable page is for, and the daily page should not grow a second
 encoding to say it.
 
-**The windows are four constants** — `DAY_START_HR`/`DAY_END_HR` (the small hours,
-default 0–5) and `NIGHT_START_HR`/`NIGHT_END_HR` (the evening, default 19–23) — gathered
-into `BLOCK_WINDOWS`, from which `BLOCK_LABELS`, the corner cell, the `.blockwin` legend
-text and each block's expected hour count (`blockHours()`) all follow. Hours outside both
-windows are **skipped entirely** by `blocksByDate()` (`blockOf()` returns −1): not scored,
-not measured for the altitude marks. It used to be two half-days split at noon, which
-looked at every hour; the windows exist because this page is for astrophotography. Note
-the cost: in winter the sky over Taiwan is dark (sun below −10°) by ~18:00, and that hour
-falls in neither window at the defaults. **A night therefore straddles two cells**: the right glyph of one day is
+**The blocks are the two halves of the date, split at `NOON_HR` (12)**, and
+**the sun, not the clock, decides which hours are night**: `astroScore()` is 0 above
+`DARK_SUN_ALT`, and the blue strip and the three marks count dark hours only. So each
+block is that place's own night on that date — about 18–23 in a Taiwanese winter, 20–23
+in its summer, **none at all in a high-latitude summer** — and the cell title prints the
+hours a block actually used (`darkSpan()`, from `darkFrom`/`darkTo`: `日落後 18-23`).
+`BLOCK_LABELS` are **names, not hours** (`日出前`/`日落後`), and they feed the corner
+cell, the titles and every `.blockwin`. **A date with no dark hour is deliberately not
+a special case** (the user's call): every block value keeps its starting default
+(`peak`/`clear`/`milky`/`orion` 0, `dark` 0), so the cell simply draws blank — no
+"no night" glyph. `·` still means only "no cloud figure". History, so nobody reverts
+it: this was a noon split, then fixed windows `00–05`/`19–23` (`DAY_*_HR`/`NIGHT_*_HR`,
+commit `2c34c65`), which fit Taiwan only and dropped a winter evening's dark 18:00; the
+dark gate already did what the windows were for, so it is a noon split again, now
+documented as such. No hour inputs on the form, also the user's call — add them only as
+an optional *clip* on top of the dark gate, never instead of it.
+`astro-score_map.html` carries the identical block (it is in its verbatim copy); change
+both. **A night therefore straddles two cells**: the right glyph of one day is
 that evening, the left glyph of the next is its small hours. One clear night reads `…█|█…`
 across a column rule, *not* as `██` inside a single cell — a cell showing `██` is the tail
 of one night beside the head of the next. Any prose added here must keep that straight; it

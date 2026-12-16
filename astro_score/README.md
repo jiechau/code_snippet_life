@@ -89,8 +89,13 @@ and folds each day's 24 hourly scores into 2 half-day blocks:
 
 | block | hours (local) | what it is |
 | --- | --- | --- |
-| 1st glyph | 00–11 | the small hours of that date |
-| 2nd glyph | 12–23 | that evening |
+| 1st glyph (日出前) | 00–11 | the night before that date's sunrise |
+| 2nd glyph (日落後) | 12–23 | the night after its sunset |
+
+Only hours with the sun below −10° count, so each block is that place's own
+night on that date — about 18–23 in a Taiwanese winter, 20–23 in its summer, none
+at all in a high-latitude summer, where the cell is simply blank. Hover a cell
+for the hours each block actually used (`日落後 18-23`).
 
 **It fetches once on load**, so the page opens on the grid instead of on an empty
 panel: every field already holds a usable default and there is no per-visit input
@@ -539,7 +544,7 @@ cannot take away.
 | purple `1`–`9` | **tens of A\*'s best altitude while it was dark**, that half-day — blank below 10° |
 | orange `1`–`9` | **the same for M42**, same gate |
 | slate `1`–`9` | **the same for the moon** — same rule, opposite meaning: high is bad |
-| vermilion `07` + `18` | **月出月落** — that date's moonrise then moonset hour, rounded; `--` for none — one per cell, the whole date, not the two windows |
+| vermilion `07` + `18` | **月出月落** — that date's moonrise then moonset hour, rounded; `--` for none — one per cell, the whole date, not the two halves |
 | 🌑…🌘 | **moon phase** at that date's culmination, tilted as seen facing south — one per cell, not per block |
 
 The four new rows are **geometry, with no weather in them**. The strips weigh
